@@ -19,7 +19,7 @@
         AtCoder レート再計算シミュレーター
       </h1>
       <p class="text-xs text-slate-500 mt-1">
-        ABC430以降の退会・BANユーザー除外によるレート変動を推測します（非公式ツール）
+        ABC430・ARC209・AGC075以降の退会・BANユーザー除外によるレート変動を推測します（非公式ツール）
       </p>
     </header>
 
@@ -67,6 +67,12 @@
           </label>
         </div>
       </div>
+
+      <!-- 推測値の注意書き -->
+      <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2">
+        ※ 除外する退会・BAN ユーザーはこのツールによる推定です。公式の再計算結果とは異なる可能性があります。
+        <a href="#removalDetails" id="openRemovalDetails" class="underline font-semibold hover:text-amber-950">判定方法と注意点を見る</a>
+      </p>
 
       <!-- 本家AtCoder風ヘッダーカード -->
       <div id="contestCard" class="bg-white rounded-lg border-2 px-5 py-3.5 shadow-sm flex flex-wrap items-center gap-5 transition-colors">
@@ -119,6 +125,52 @@
         </div>
       </div>
     </div>
+
+    <!-- 退会・BAN の判定方法と注意点（結果表示中は結果の下、検索前はフォームの下に見える） -->
+    <details id="removalDetails" class="group bg-amber-50 border border-amber-200 rounded-xl mt-6 mb-6 text-sm text-slate-700">
+      <summary class="cursor-pointer select-none px-4 py-3 font-semibold text-amber-900 flex items-center gap-2 list-none [&::-webkit-details-marker]:hidden">
+        <span class="inline-block transition-transform group-open:rotate-90">▶</span>
+        除外ユーザーの判定方法と注意点（公式の再計算結果とは異なる可能性があります）
+      </summary>
+      <div class="px-5 pb-4 space-y-4 leading-6">
+        <section>
+          <h3 class="font-bold text-slate-800 mb-1">再計算の対象</h3>
+          <p>
+            ABC430・ARC209・AGC075 以降の Rated コンテスト（アルゴリズム）を再計算しています。
+            これらのコンテストに <b>Rated で参加していないユーザーは対象外</b>で、検索しても表示されません。
+          </p>
+        </section>
+
+        <section>
+          <h3 class="font-bold text-slate-800 mb-1">判定方法</h3>
+          <p>
+            AtCoder のランキングから消えたユーザーを、退会・BAN したユーザーとみなして除外しています。
+            公式の発表ではなく、このツールが同じレートのユーザーの順位と比べて独自に推定したものです。
+            最近 Rated で参加していないだけのユーザーはランキングに残っているため、除外されません。
+          </p>
+          <p class="mt-1 text-slate-600">
+            順位を比べられず判定できないユーザーは、現役のユーザーを誤って除外しないよう除外せずに残しています。推測値への影響は、参加者やコンテストによって異なります。
+          </p>
+        </section>
+
+        <section class="bg-white border border-amber-300 rounded-lg px-4 py-3">
+          <h3 class="font-bold text-amber-900 mb-1">公式の再計算との違い</h3>
+          <p>
+            公式の再計算では、退会・BAN したユーザーの影響が反映されます（<a href="https://atcoder.jp/posts/zy46m0" target="_blank" rel="noopener" class="underline">レート再計算について</a>）。
+            このツールは退会・BAN したユーザーを順位情報から<b>推定</b>しているため、現役のユーザーを誤って除外したり、退会・BAN したユーザーを見落としたりすると、<b>順位・パフォーマンス・レートが公式の結果とずれます</b>。
+          </p>
+        </section>
+
+        <section id="removalStats" class="hidden">
+          <h3 class="font-bold text-slate-800 mb-1">判定結果（最終更新時点）</h3>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">
+            <dt class="text-slate-500">対象コンテストの Rated 参加者</dt><dd id="statRated" class="font-semibold">-</dd>
+            <dt class="text-slate-500">退会・BAN として除外</dt><dd id="statRemoved" class="font-semibold">-</dd>
+            <dt class="text-slate-500">判定できず残した</dt><dd id="statKept">-</dd>
+          </dl>
+        </section>
+      </div>
+    </details>
   </div>
 
   <script>
@@ -261,6 +313,27 @@
       document.getElementById('cardContestName').textContent = h.contest;
     }
 
+    // 退会・BAN 判定の集計を details 内に表示（古いデータには removal が無いので非表示のまま）
+    function renderRemovalStats(stats) {
+      if (!stats || typeof stats.rated_users !== 'number') return;
+      const fmt = n => (typeof n === 'number' ? `${n.toLocaleString()}人` : '-');
+      const pct = stats.rated_users > 0
+        ? ` (${(stats.removed_users / stats.rated_users * 100).toFixed(1)}%)`
+        : '';
+      document.getElementById('statRated').textContent = fmt(stats.rated_users);
+      document.getElementById('statRemoved').textContent = fmt(stats.removed_users) + pct;
+      document.getElementById('statKept').textContent = fmt((stats.held_users || 0) + (stats.unjudgeable_users || 0));
+      document.getElementById('removalStats').classList.remove('hidden');
+    }
+
+    // 結果欄の注意書きのリンクから details を開いてスクロール
+    document.getElementById('openRemovalDetails').addEventListener('click', (e) => {
+      e.preventDefault();
+      const details = document.getElementById('removalDetails');
+      details.open = true;
+      details.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
     // 初期データ読み込み
     async function loadData() {
       const statusMsg = document.getElementById('statusMsg');
@@ -269,6 +342,7 @@
         if (!res.ok) throw new Error('データファイルが見つかりません');
         recalcData = await res.json();
         statusMsg.textContent = `データ読み込み完了（対象ユーザー数: ${Object.keys(recalcData.users).length.toLocaleString()}人 / 最終更新: ${recalcData.updated_at}）`;
+        renderRemovalStats(recalcData.removal);
       } catch (e) {
         statusMsg.textContent = '※ recalc_data.json 読み込み待機中（デモデータ表示中）';
         recalcData = {
@@ -304,7 +378,7 @@
       );
 
       if (!matchedKey) {
-        errorBox.textContent = `ユーザー「${rawId}」のデータが見つかりませんでした（ABC430以降のRated参加がない、またはBAN/退会済みの可能性があります）。`;
+        errorBox.textContent = `ユーザー「${rawId}」のデータが見つかりませんでした（再計算の対象である ABC430・ARC209・AGC075 以降の Rated コンテストに Rated で参加していない、または BAN・退会済みと判定された可能性があります）。`;
         errorBox.classList.remove('hidden');
         return;
       }
